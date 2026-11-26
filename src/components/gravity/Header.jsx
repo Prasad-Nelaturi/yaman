@@ -5,36 +5,50 @@ const PHONE = '+91 70267 77993';
 const PHONE_TEL = 'tel:+917026777993';
 
 const NAV_LINKS = [
-  { label: 'Services', href: '#services' },
-  { label: 'About', href: '#about' },
-  { label: 'Clients', href: '#clients' },
-  { label: 'Contact', href: '#contact' },
+  { label: 'Services', href: '#services', id: 'services' },
+  { label: 'About', href: '#about', id: 'about' },
+  { label: 'Clients', href: '#clients', id: 'clients' },
+  { label: 'Contact', href: '#contact', id: 'contact' },
 ];
 
 export default function Header({ visible, onOpenDrawer }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [active, setActive] = useState('');
 
-  // Lock body scroll when menu is open
+  // Lock body scroll when menu open
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
+    return () => { document.body.style.overflow = ''; };
   }, [menuOpen]);
 
   // Escape closes menu
   useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Scroll → frosted state
+  // Scroll → frosted state + active section detection
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 40);
+
+      // Find which section is currently in view
+      const sections = NAV_LINKS.map((l) => {
+        const el = document.getElementById(l.id);
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        return { id: l.id, top: rect.top, bottom: rect.bottom };
+      }).filter(Boolean);
+
+      const headerHeight = 120;
+      const current = sections.find(
+        (s) => s.top <= headerHeight && s.bottom > headerHeight
+      );
+      setActive(current ? current.id : '');
+    };
+
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -45,9 +59,8 @@ export default function Header({ visible, onOpenDrawer }) {
   return (
     <>
       <header
-        className={`g-header ${visible ? 'visible' : ''} ${
-          scrolled ? 'scrolled' : ''
-        }`}
+        className={`g-header ${visible ? 'visible' : ''} ${scrolled ? 'scrolled' : ''
+          }`}
       >
         {/* Brand lockup */}
         <a
@@ -62,14 +75,17 @@ export default function Header({ visible, onOpenDrawer }) {
         {/* Desktop nav */}
         <nav className="g-nav">
           {NAV_LINKS.map((l) => (
-            <a key={l.href} href={l.href}>
+            <a
+              key={l.href}
+              href={l.href}
+              className={active === l.id ? 'active' : ''}
+            >
               {l.label}
             </a>
           ))}
         </nav>
 
         <div className="g-actions">
-          {/* Settings / palette button */}
           <button
             className="glass-btn"
             onClick={onOpenDrawer}
@@ -96,7 +112,6 @@ export default function Header({ visible, onOpenDrawer }) {
             </svg>
           </button>
 
-          {/* Icon-only phone button — tap to call */}
           <a
             className="phone-call-btn"
             href={PHONE_TEL}
@@ -117,7 +132,6 @@ export default function Header({ visible, onOpenDrawer }) {
             </svg>
           </a>
 
-          {/* Mobile hamburger */}
           <button
             className="mobile-menu-btn"
             onClick={() => setMenuOpen(true)}
@@ -145,16 +159,11 @@ export default function Header({ visible, onOpenDrawer }) {
         className={`mobile-menu-overlay ${menuOpen ? 'open' : ''}`}
         onClick={handleLinkClick}
       >
-        <div
-          className="mobile-menu-panel"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="mobile-menu-panel" onClick={(e) => e.stopPropagation()}>
           <div className="mobile-menu-head">
             <div className="brand-lockup brand-lockup--menu">
               <span className="brand-main">YAMAN</span>
-              <span className="brand-sub">
-                Consultancy &amp; Manpower
-              </span>
+              <span className="brand-sub">Consultancy &amp; Manpower</span>
             </div>
             <button
               className="mobile-menu-close"
@@ -181,7 +190,8 @@ export default function Header({ visible, onOpenDrawer }) {
                 key={l.href}
                 href={l.href}
                 onClick={handleLinkClick}
-                className="mobile-menu-link"
+                className={`mobile-menu-link ${active === l.id ? 'active' : ''
+                  }`}
                 style={{
                   transitionDelay: menuOpen ? `${0.08 + i * 0.06}s` : '0s',
                 }}
