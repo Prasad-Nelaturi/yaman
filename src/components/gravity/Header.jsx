@@ -13,25 +13,48 @@ const NAV_LINKS = [
 
 export default function Header({ visible, onOpenDrawer }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
+  // Lock body scroll when menu is open
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    return () => {
+      document.body.style.overflow = '';
+    };
   }, [menuOpen]);
 
+  // Escape closes menu
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Scroll → frosted state
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   const handleLinkClick = () => setMenuOpen(false);
 
   return (
     <>
-      <header className={`g-header ${visible ? 'visible' : ''}`}>
+      <header
+        className={`g-header ${visible ? 'visible' : ''} ${
+          scrolled ? 'scrolled' : ''
+        }`}
+      >
         {/* Brand lockup */}
-        <a className="wordmark brand-lockup" href="#home" onClick={handleLinkClick}>
+        <a
+          className="wordmark brand-lockup"
+          href="#home"
+          onClick={handleLinkClick}
+        >
           <span className="brand-main">YAMAN</span>
           <span className="brand-sub">Consultancy &amp; Manpower</span>
         </a>
@@ -39,18 +62,28 @@ export default function Header({ visible, onOpenDrawer }) {
         {/* Desktop nav */}
         <nav className="g-nav">
           {NAV_LINKS.map((l) => (
-            <a key={l.href} href={l.href}>{l.label}</a>
+            <a key={l.href} href={l.href}>
+              {l.label}
+            </a>
           ))}
         </nav>
 
         <div className="g-actions">
+          {/* Settings / palette button */}
           <button
             className="glass-btn"
             onClick={onOpenDrawer}
             aria-label="Open studio controls"
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            >
               <line x1="4" y1="21" x2="4" y2="14" />
               <line x1="4" y1="10" x2="4" y2="3" />
               <line x1="12" y1="21" x2="12" y2="12" />
@@ -63,16 +96,23 @@ export default function Header({ visible, onOpenDrawer }) {
             </svg>
           </button>
 
-          {/* ⭐ Phone icon button — taps to call, no text */}
+          {/* Icon-only phone button — tap to call */}
           <a
             className="phone-call-btn"
             href={PHONE_TEL}
             aria-label={`Call ${PHONE}`}
             title={`Call ${PHONE}`}
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.9"
-              strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
             </svg>
           </a>
@@ -83,8 +123,15 @@ export default function Header({ visible, onOpenDrawer }) {
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
               <line x1="4" y1="7" x2="20" y2="7" />
               <line x1="4" y1="12" x2="20" y2="12" />
               <line x1="4" y1="17" x2="20" y2="17" />
@@ -98,19 +145,31 @@ export default function Header({ visible, onOpenDrawer }) {
         className={`mobile-menu-overlay ${menuOpen ? 'open' : ''}`}
         onClick={handleLinkClick}
       >
-        <div className="mobile-menu-panel" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="mobile-menu-panel"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="mobile-menu-head">
             <div className="brand-lockup brand-lockup--menu">
               <span className="brand-main">YAMAN</span>
-              <span className="brand-sub">Consultancy &amp; Manpower</span>
+              <span className="brand-sub">
+                Consultancy &amp; Manpower
+              </span>
             </div>
             <button
               className="mobile-menu-close"
               onClick={() => setMenuOpen(false)}
               aria-label="Close menu"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
@@ -123,12 +182,22 @@ export default function Header({ visible, onOpenDrawer }) {
                 href={l.href}
                 onClick={handleLinkClick}
                 className="mobile-menu-link"
-                style={{ transitionDelay: menuOpen ? `${0.08 + i * 0.06}s` : '0s' }}
+                style={{
+                  transitionDelay: menuOpen ? `${0.08 + i * 0.06}s` : '0s',
+                }}
               >
                 <span className="mobile-menu-index">0{i + 1}</span>
                 <span className="mobile-menu-label">{l.label}</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <path d="M7 17 17 7M7 7h10v10" />
                 </svg>
               </a>
@@ -143,9 +212,16 @@ export default function Header({ visible, onOpenDrawer }) {
               aria-label={`Call ${PHONE}`}
               onClick={handleLinkClick}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="1.9"
-                strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
               </svg>
             </a>
