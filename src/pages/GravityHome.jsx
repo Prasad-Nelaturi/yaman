@@ -10,6 +10,9 @@ import SectionFour from '../components/gravity/SectionFour';
 import Footer from '../components/gravity/Footer';
 import PaletteDrawer from '../components/gravity/PaletteDrawer';
 import { useGravityScroll } from '../hooks/useGravityScroll';
+import ReviewsSection from '../components/gravity/ReviewsSection';
+import WhatsAppChat from '../components/gravity/WhatsAppChat';
+import ContactForm from '../components/gravity/ContactForm';
 
 export default function GravityHome() {
     const [paletteId, setPaletteId] = useState('roseGold');
@@ -74,6 +77,22 @@ export default function GravityHome() {
                 <SectionTwo />
                 <SectionThree />
                 <SectionFour />
+                <ReviewsSection />
+
+                <section
+                    id="contact"
+                    className="g-section contact-section"
+                    style={{
+                        pointerEvents: 'auto',
+                        position: 'relative',
+                        zIndex: 15,
+                        paddingTop: '120px',
+                        paddingBottom: '140px',
+                    }}
+                >
+                    <ContactForm />
+                </section>
+
             </main>
 
             <Footer />
@@ -84,6 +103,8 @@ export default function GravityHome() {
                 selected={paletteId}
                 onSelect={setPaletteId}
             />
+
+            <WhatsAppChat />
         </>
     );
 }
