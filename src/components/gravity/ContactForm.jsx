@@ -6,261 +6,287 @@ const PHONE = '917026777993';
 const PHONE_DISPLAY = '+91 70267 77993';
 
 const SERVICES = [
-    'Training & Placement',
-    'Career Advice',
-    'Manpower Supply',
-    'Executive Search',
-    'Workforce Consulting',
-    'Global Mobility',
-    'Other',
+  'Training & Placement',
+  'Career Advice',
+  'Manpower Supply',
+  'Executive Search',
+  'Workforce Consulting',
+  'Global Mobility',
+  'Other',
 ];
 
-// ⭐ Strip everything except digits, then limit to last 10
-function cleanPhone(raw) {
-    return raw.replace(/\D/g, '').slice(-10);
+const EMPTY_FORM = { name: '', phone: '', service: '', message: '' };
+
+/* ---------------- helpers ---------------- */
+
+// Keep digits only, max 10
+function cleanPhone(raw = '') {
+  return raw.replace(/\D/g, '').slice(0, 10);
 }
 
-// ⭐ Format as +91 98765 43210 (only if 10 digits)
-function formatPhone(digits) {
-    if (digits.length === 0) return '';
-    if (digits.length <= 5) return digits;
-    return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+// Format as "98765 43210"
+function formatPhone(raw = '') {
+  const d = cleanPhone(raw);
+  if (d.length <= 5) return d;
+  return `${d.slice(0, 5)} ${d.slice(5)}`;
 }
 
-// ⭐ Validate email — proper regex
-function isValidEmail(email) {
-    return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email);
+function buildWhatsAppUrl({ name, phone, service, message }) {
+  const lines = [
+    `Hi, I'd like to enquire about: ${service}`,
+    `Name: ${name.trim()}`,
+    `Phone: +91 ${formatPhone(phone)}`,
+    message.trim() ? `Message: ${message.trim()}` : null,
+  ].filter(Boolean);
+
+  return `https://wa.me/${PHONE}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
+
+// Anchor click avoids the window.open(..., 'noopener') → null quirk
+function openWhatsApp(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+const inputClass = (hasError) =>
+  `w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900
+   placeholder:text-slate-400 outline-none transition
+   focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 ${
+     hasError
+       ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+       : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-100'
+   }`;
+
+/* ---------------- component ---------------- */
 
 export default function ContactForm() {
-    const [form, setForm] = useState({
-        name: '',
-        email: '',
-        phone: '',      // stored as 10 digits only
-        service: '',
-        message: '',
-    });
-    const [errors, setErrors] = useState({});
-    const [status, setStatus] = useState('idle'); // idle | submitting | success | error
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState('idle'); // idle | submitting | success | error
 
-    const update = (field, value) => {
-        setForm((f) => ({ ...f, [field]: value }));
-        if (errors[field]) setErrors((e) => ({ ...e, [field]: '' }));
-        if (status === 'error') setStatus('idle');
-    };
+  const submitting = status === 'submitting';
 
-    // ⭐ Phone input handler — cleans + limits to 10
-    const handlePhoneChange = (e) => {
-        const digits = cleanPhone(e.target.value);
-        update('phone', digits);
-    };
+  const update = (field) => (event) => {
+    const value =
+      field === 'phone' ? cleanPhone(event.target.value) : event.target.value;
 
-    const validate = () => {
-        const e = {};
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    if (status === 'error' || status === 'success') setStatus('idle');
+  };
 
-        // Name
-        if (!form.name.trim()) e.name = 'Please enter your name';
-        else if (form.name.trim().length < 2) e.name = 'Name is too short';
+  const validate = () => {
+    const next = {};
+    if (!form.name.trim()) next.name = 'Please enter your name.';
+    if (form.phone.length !== 10)
+      next.phone = 'Enter a valid 10-digit mobile number.';
+    if (!form.service) next.service = 'Please select a service.';
 
-        // Phone — MUST be exactly 10 digits
-        if (!form.phone.trim()) {
-            e.phone = 'Phone number is required';
-        } else if (!/^\d{10}$/.test(form.phone)) {
-            e.phone = 'Phone must be exactly 10 digits';
-        } else if (!/^[6-9]/.test(form.phone)) {
-            e.phone = 'Indian mobile numbers start with 6, 7, 8, or 9';
-        }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
-        // Email — optional, but if filled MUST be valid
-        if (form.email.trim() && !isValidEmail(form.email.trim())) {
-            e.email = 'Enter a valid email (e.g. you@company.com)';
-        }
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    if (!validate()) return;
 
-        // Message
-        if (!form.message.trim()) e.message = 'Message is required';
-        else if (form.message.trim().length < 10) {
-            e.message = 'Tell us a bit more (10+ characters)';
-        }
+    setStatus('submitting');
 
-        return e;
-    };
+    try {
+      openWhatsApp(buildWhatsAppUrl(form));
+      setStatus('success');
+      setForm(EMPTY_FORM);
+      setErrors({});
+    } catch {
+      setStatus('error');
+    }
+  };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const eObj = validate();
-        setErrors(eObj);
-        if (Object.keys(eObj).length > 0) {
-            setStatus('error');
-            return;
-        }
+  return (
+    <section className="mx-auto w-full max-w-2xl rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+      <header className="mb-6">
+        <h2 className="text-xl font-semibold text-slate-900">Get in touch</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Share a few details and we&apos;ll continue the conversation on WhatsApp.
+        </p>
+      </header>
 
-        setStatus('submitting');
-
-        // Compose WhatsApp message
-        const lines = [
-            `*New Inquiry — Yaman Consultancy*`,
-            ``,
-            `*Name:* ${form.name.trim()}`,
-            form.email.trim() ? `*Email:* ${form.email.trim()}` : '',
-            `*Phone:* +91 ${formatPhone(form.phone)}`,
-            form.service ? `*Service:* ${form.service}` : '',
-            ``,
-            `*Message:*`,
-            form.message.trim(),
-        ].filter(Boolean);
-
-        const text = lines.join('\n');
-        const url = `https://wa.me/${PHONE}?text=${encodeURIComponent(text)}`;
-
-        setTimeout(() => {
-            setStatus('success');
-            setTimeout(() => {
-                window.open(url, '_blank', 'noopener,noreferrer');
-                setStatus('idle');
-                setForm({ name: '', email: '', phone: '', service: '', message: '' });
-            }, 600);
-        }, 400);
-    };
-
-    return (
-        <div className="contact-form-wrap">
-            {/* Header */}
-            <div className="contact-form-head">
-                <div className="mono-label">[ Contact Us ]</div>
-                <h2 className="contact-form-title">
-                    Let's build your<br />next team.
-                </h2>
-                <p className="contact-form-sub">
-                    Fill the form and we'll open WhatsApp with your details pre-filled.
-                    Replies within minutes during business hours.
-                </p>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="contact-form" noValidate>
-                <div className="contact-form-row">
-                    <div className="contact-field">
-                        <label htmlFor="cf-name">Your name *</label>
-                        <input
-                            id="cf-name"
-                            type="text"
-                            value={form.name}
-                            onChange={(e) => update('name', e.target.value)}
-                            placeholder="e.g. Prasad Nelaturi"
-                            className={errors.name ? 'has-error' : ''}
-                            autoComplete="name"
-                            maxLength={60}
-                        />
-                        {errors.name && <span className="cf-err">{errors.name}</span>}
-                    </div>
-
-                    <div className="contact-field">
-                        <label htmlFor="cf-phone">Phone / WhatsApp *</label>
-                        <div className="cf-phone-wrap">
-                            <span className="cf-phone-prefix">+91</span>
-                            <input
-                                id="cf-phone"
-                                type="tel"
-                                inputMode="numeric"
-                                value={formatPhone(form.phone)}
-                                onChange={handlePhoneChange}
-                                placeholder="98765 43210"
-                                className={`cf-phone-input ${errors.phone ? 'has-error' : ''}`}
-                                autoComplete="tel-national"
-                                maxLength={11} /* 10 digits + 1 space */
-                            />
-                        </div>
-                        {errors.phone && <span className="cf-err">{errors.phone}</span>}
-                        <span className="cf-hint">
-                            {form.phone.length}/10 digits
-                        </span>
-                    </div>
-                </div>
-
-                <div className="contact-form-row">
-                    <div className="contact-field">
-                        <label htmlFor="cf-email">
-                            Email <span className="cf-optional">(optional)</span>
-                        </label>
-                        <input
-                            id="cf-email"
-                            type="email"
-                            value={form.email}
-                            onChange={(e) => update('email', e.target.value)}
-                            placeholder="you@company.com"
-                            className={errors.email ? 'has-error' : ''}
-                            autoComplete="email"
-                            maxLength={80}
-                        />
-                        {errors.email && <span className="cf-err">{errors.email}</span>}
-                    </div>
-
-                    <div className="contact-field">
-                        <label htmlFor="cf-service">Service interested in</label>
-                        <select
-                            id="cf-service"
-                            value={form.service}
-                            onChange={(e) => update('service', e.target.value)}
-                        >
-                            <option value="">Select a service…</option>
-                            {SERVICES.map((s) => (
-                                <option key={s} value={s}>{s}</option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-
-                <div className="contact-field">
-                    <label htmlFor="cf-message">How can we help? *</label>
-                    <textarea
-                        id="cf-message"
-                        rows={5}
-                        value={form.message}
-                        onChange={(e) => update('message', e.target.value)}
-                        placeholder="Tell us about the role, team size, timeline, or what you're looking for…"
-                        className={errors.message ? 'has-error' : ''}
-                        maxLength={500}
-                    />
-                    <div className="cf-count">{form.message.length} / 500</div>
-                    {errors.message && <span className="cf-err">{errors.message}</span>}
-                </div>
-
-                {/* Submit */}
-                <button
-                    type="submit"
-                    className={`cf-submit ${status === 'submitting' ? 'is-loading' : ''} ${status === 'success' ? 'is-success' : ''
-                        }`}
-                    disabled={status === 'submitting'}
-                >
-                    {status === 'submitting' ? (
-                        <>
-                            <Loader2 size={16} className="cf-spin" />
-                            Opening WhatsApp…
-                        </>
-                    ) : status === 'success' ? (
-                        <>
-                            <CheckCircle2 size={16} />
-                            Opening WhatsApp…
-                        </>
-                    ) : (
-                        <>
-                            Send via WhatsApp
-                            <Send size={15} />
-                        </>
-                    )}
-                </button>
-
-                {status === 'error' && (
-                    <div className="cf-error-banner">
-                        <AlertCircle size={14} />
-                        Please fix the errors above.
-                    </div>
-                )}
-
-                <p className="cf-note">
-                    Or call directly: <a href={`tel:+${PHONE}`}>{PHONE_DISPLAY}</a>
-                </p>
-            </form>
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {/* Name */}
+        <div>
+          <label
+            htmlFor="cf-name"
+            className="mb-1.5 block text-sm font-medium text-slate-700"
+          >
+            Full name
+          </label>
+          <input
+            id="cf-name"
+            type="text"
+            value={form.name}
+            onChange={update('name')}
+            autoComplete="name"
+            placeholder="e.g. Priya Sharma"
+            disabled={submitting}
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? 'cf-name-error' : undefined}
+            className={inputClass(errors.name)}
+          />
+          {errors.name && (
+            <p id="cf-name-error" className="mt-1.5 text-xs text-red-600">
+              {errors.name}
+            </p>
+          )}
         </div>
-    );
+
+        {/* Phone */}
+        <div>
+          <label
+            htmlFor="cf-phone"
+            className="mb-1.5 block text-sm font-medium text-slate-700"
+          >
+            Mobile number
+          </label>
+          <div className="flex">
+            <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm text-slate-600">
+              +91
+            </span>
+            <input
+              id="cf-phone"
+              type="tel"
+              inputMode="numeric"
+              value={formatPhone(form.phone)}
+              onChange={update('phone')}
+              autoComplete="tel-national"
+              placeholder="98765 43210"
+              disabled={submitting}
+              aria-invalid={Boolean(errors.phone)}
+              aria-describedby={errors.phone ? 'cf-phone-error' : undefined}
+              className={`${inputClass(errors.phone)} rounded-l-none`}
+            />
+          </div>
+          {errors.phone && (
+            <p id="cf-phone-error" className="mt-1.5 text-xs text-red-600">
+              {errors.phone}
+            </p>
+          )}
+        </div>
+
+        {/* Service */}
+        <div>
+          <label
+            htmlFor="cf-service"
+            className="mb-1.5 block text-sm font-medium text-slate-700"
+          >
+            How can we help?
+          </label>
+          <select
+            id="cf-service"
+            value={form.service}
+            onChange={update('service')}
+            disabled={submitting}
+            aria-invalid={Boolean(errors.service)}
+            aria-describedby={errors.service ? 'cf-service-error' : undefined}
+            className={inputClass(errors.service)}
+          >
+            <option value="">Select a service…</option>
+            {SERVICES.map((service) => (
+              <option key={service} value={service}>
+                {service}
+              </option>
+            ))}
+          </select>
+          {errors.service && (
+            <p id="cf-service-error" className="mt-1.5 text-xs text-red-600">
+              {errors.service}
+            </p>
+          )}
+        </div>
+
+        {/* Message */}
+        <div>
+          <label
+            htmlFor="cf-message"
+            className="mb-1.5 block text-sm font-medium text-slate-700"
+          >
+            Message <span className="font-normal text-slate-400">(optional)</span>
+          </label>
+          <textarea
+            id="cf-message"
+            value={form.message}
+            onChange={update('message')}
+            rows={4}
+            maxLength={500}
+            placeholder="Tell us a little about what you need…"
+            disabled={submitting}
+            className={`${inputClass(false)} resize-y`}
+          />
+          <p className="mt-1 text-right text-xs text-slate-400">
+            {form.message.length}/500
+          </p>
+        </div>
+
+        {/* Feedback banners */}
+        {status === 'success' && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              WhatsApp opened in a new tab with your message pre-filled. If it
+              didn&apos;t open, call us on {PHONE_DISPLAY}.
+            </span>
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              We couldn&apos;t open WhatsApp. Please allow pop-ups or reach us
+              directly at {PHONE_DISPLAY}.
+            </span>
+          </div>
+        )}
+
+        {/* Submit */}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600
+                     px-5 py-3 text-sm font-semibold text-white transition
+                     hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2
+                     focus-visible:ring-indigo-500 focus-visible:ring-offset-2
+                     disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Opening WhatsApp…
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" />
+              Send on WhatsApp
+            </>
+          )}
+        </button>
+
+        <p className="text-center text-xs text-slate-500">
+          Opens WhatsApp with your details pre-filled. Nothing is sent until you
+          press send there.
+        </p>
+      </form>
+    </section>
+  );
 }
